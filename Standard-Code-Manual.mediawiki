@@ -80,6 +80,6 @@ The code is designed to have the following outputs:
 :1 Reset light
 
 See the wiring diagram for more details.
+[Standard Wiring Diagram.pdf](https://github.com/jackguycustomproducts/CoasterPanel/files/10798640/Standard.Wiring.Diagram.pdf)
 
 You use this software and the included diagrams at your own risk. By using this code, you acknowledge that you are 100% responsible for any and all damage to property or personal injuries. Do not use this code if you do not have a strong working knowledge of electronics. Do not misuse this code or diagrams. There is no warranty of any kind.
-[Standard Wiring Diagram.pdf](https://github.com/jackguycustomproducts/CoasterPanel/files/10798640/Standard.Wiring.Diagram.pdf)
