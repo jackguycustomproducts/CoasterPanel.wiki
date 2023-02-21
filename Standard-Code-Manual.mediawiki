@@ -81,4 +81,9 @@ The code is designed to have the following outputs:
 
 See the wiring diagram for more details.
 
+![Standard Microcontroller ver  3 pptx](https://user-images.githubusercontent.com/36010724/220481621-18a331df-5cb1-4f7d-984f-076b545f5d7c.png)
+
+![Standard Microcontroller ver  3 pptx (1)](https://user-images.githubusercontent.com/36010724/220481631-128f00e3-8f35-4036-ad7e-94d118483964.png)
+
+
 You use this software and the included diagrams at your own risk. By using this code, you acknowledge that you are 100% responsible for any and all damage to property or personal injuries. Do not use this code if you do not have a strong working knowledge of electronics. Do not misuse this code or diagrams. There is no warranty of any kind.
