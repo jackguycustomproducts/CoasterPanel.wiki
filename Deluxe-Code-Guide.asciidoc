@@ -1,0 +1,710 @@
+Here is are some code samples for the _Deluxe_ code:
+
+= Desktop Code WPF C# Code
+[source,c#]
+----
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Navigation;
+using System.Windows.Shapes;
+using System.Net.Sockets;
+using System.Windows.Controls.Primitives;
+using System.Timers;
+using System.Collections;
+using System.IO.Ports;
+using System.Windows.Threading;
+
+namespace NL2_Virtual_Controller
+{
+    /// <summary>
+    /// Interaction logic for MainWindow.xaml
+    /// </summary>
+    public partial class MainWindow : Window
+    {
+        TcpClient client = null;
+        System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer() { Interval = 100 };
+        string[] pinPatch = { "","","","","","", };
+        string inputErr = "Input error. Check the coaster and station numbers.";
+        SerialPort port = null;
+        public delegate void ReceivedData(byte[] bytes);
+        public ReceivedData PortDelegate;
+
+        /// <summary>
+        /// Set pilot lights
+        /// </summary>
+        /// <param name="index">Light index</param>
+        /// <param name="state">I/O state</param>
+        void SetPilotLight(int index, bool state)
+        {
+            Rectangle[] pilots = { pl1, pl2, pl3, pl4, pl5, pl6 };
+
+            if (index == 4) //test for dispatch
+                pilots[index].Fill = state ? Brushes.ForestGreen : Brushes.DarkGray;
+            else if (index == 5) //test for estop
+                pilots[index].Fill = state ? Brushes.Red : Brushes.DarkGray;
+            else
+                pilots[index].Fill = state ? Brushes.Gold : Brushes.DarkGray;
+        }
+
+        /// <summary>
+        /// Get light value
+        /// </summary>
+        /// <param name="index">Index of light</param>
+        /// <returns>True if on, false otherwise</returns>
+        bool GetPilotLight(int index)
+        {
+            Rectangle[] pilots = { pl1, pl2, pl3, pl4, pl5, pl6 };
+
+            return pilots[index].Fill != Brushes.DarkGray;
+        }
+
+        /// <summary>
+        /// Send a packet message over the TCP connection
+        /// </summary>
+        /// <param name="packet">Packet to send</param>
+        /// <returns>True if message was sent successfully, fales otherwise</returns>
+        bool SendPacket(byte[] packet)
+        {
+            //test for no connection
+            if (client == null || !client.Connected)
+            {
+                lblOut.Content = "NL2 connection error";
+                return false;
+            }
+
+            //write packet to stream
+            client.GetStream().Write(packet, 0, packet.Length);
+
+            return true;
+        }
+
+        /// <summary>
+        /// Process data from the com port
+        /// </summary>
+        /// <param name="bytes">Data byts to process</param>
+        void ReceivedDataMethod(byte[] bytes)
+        {
+            //press buttons
+            foreach (byte b in bytes)
+            {
+                //test if requesting stats
+                if (b == 200)
+                    SendStates(); //send states of buttons and lights
+                else
+                    PressButton(b.ToString()); //press buttons
+            }
+        }
+
+        /// <summary>
+        /// Press button patched to pin
+        /// </summary>
+        /// <param name="pin">Pin number</param>
+        void PressButton(string pin)
+        {
+            Button[] buttons = { btnGates, btnHarness, btnFlyingCar, btnPlatform, btnDispatch, btnEstop };
+
+            //get button index
+            int index = Array.IndexOf(pinPatch, pin);
+
+            if (index == 4) //test for dispatch
+                Dispatch_Click(null, null); //click dispatch
+            else if (index == 5) //estop
+                EStop_Checked(null, null); //click estop
+            else if (index <= 5 && index >= 0) //index in range
+                Button_Click(buttons[index], null); //click button
+        }
+
+        /// <summary>
+        /// Send light states over the COM port
+        /// </summary>
+        void SendStates()
+        {
+            byte toggles = 0, enabled = 0;
+            bool[] buttons = { btnGates.IsEnabled, btnHarness.IsEnabled, btnFlyingCar.IsEnabled, btnPlatform.IsEnabled, false, false };
+
+            //populate states
+            for (int n = 0; n < 6; n++)
+            {
+                //add light bits to byte
+                toggles += (byte)((GetPilotLight(n) ? 1 : 0) << n);
+
+                //add lockouts
+                enabled += (byte)((buttons[n] ? 1 : 0) << n);
+            }
+
+            //send bytes
+            port.Write(new byte[] { toggles, enabled }, 0, 2);
+        }
+
+        public MainWindow()
+        {
+            InitializeComponent();
+
+            //link remote function
+            PortDelegate = new ReceivedData(ReceivedDataMethod);
+        }
+
+        private void Window_Loaded(object sender, RoutedEventArgs e)
+        {
+            timer.Tick += timer_Tick;
+            timer.Start(); //start timer
+
+            //get ports
+            string[] ports = System.IO.Ports.SerialPort.GetPortNames();
+
+            //test for any com's found
+            if (ports != null && ports.Length > 0)
+                cboComPort.ItemsSource = ports; //add com's to list
+            else
+                for (int n = 0; n < 50; n++) //populate list of com ports
+                    cboComPort.Items.Add("COM" + (n + 1).ToString()); //populate item
+
+            //see if patch file does not exist
+            if (!System.IO.File.Exists("Patch.p"))
+                return;
+
+            try
+            {
+                //get patch
+                string[] patch = System.IO.File.ReadAllText("Patch.p").Split(',');
+
+                //patch buttons
+                for (int n = 0; n < 6; n++ )
+                    pinPatch[n] = patch[n];
+            }
+            catch { }
+        }
+
+        private void timer_Tick(object sender, EventArgs e)
+        {
+            //test for no connection
+            if (client == null || !client.Connected)
+                return;
+
+            try
+            {
+                //send message
+                SendPacket(new byte[]
+                {
+                    (byte)'N', //endcap
+                    0, 14, //code
+                    0,0,0,0, //request ID
+                    0, 8, //length
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[3], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[2], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[1], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[0], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[3], //station ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[2], //station ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[1], //station ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[0], //station ID
+                    (byte)'L' //endcap
+                });
+            }
+            catch { return; }
+
+            //test if stream is ready
+            if (!client.GetStream().CanRead || client.Available < 1)
+                return;
+
+            int bytesToRead = client.Available;
+
+            byte[] returnPacket = new byte[bytesToRead];
+
+            //get sever's response
+            client.GetStream().Read(returnPacket, 0, bytesToRead);
+
+            //test for invalid packet
+            if (returnPacket == null || returnPacket.Length < 3 || returnPacket[0] != 78 || returnPacket[2] != 15)
+                return;
+
+            //get bits
+            int nState = BitConverter.ToInt32(new byte[] { returnPacket[12], returnPacket[11], 0, 0 }, 0);
+
+            bool bEStop = (nState & (1 << 0)) != 0;
+            bool bManualDispatch = (nState & (1 << 1)) != 0;
+            bool bCanDispatch = (nState & (1 << 2)) != 0;
+            bool bCanCloseGates = (nState & (1 << 3)) != 0;
+            bool bCanOpenGates = (nState & (1 << 4)) != 0;
+            bool bCanCloseHarness = (nState & (1 << 5)) != 0;
+            bool bCanOpenHarness = (nState & (1 << 6)) != 0;
+            bool bCanRaisePlatform = (nState & (1 << 7)) != 0;
+            bool bCanLowerPlatform = (nState & (1 << 8)) != 0;
+            bool bCanLockFlyerCar = (nState & (1 << 9)) != 0;
+            bool bCanUnlockFlyerCar = (nState & (1 << 10)) != 0;
+            
+            //set lights
+            SetPilotLight(0, bCanCloseGates);
+            SetPilotLight(1, bCanCloseHarness);
+            SetPilotLight(2, bCanLockFlyerCar);
+            SetPilotLight(3, bCanRaisePlatform);
+            SetPilotLight(4, bCanDispatch);
+            SetPilotLight(5, bEStop);
+
+            //set buttons
+            btnGates.IsEnabled = bCanCloseGates || bCanOpenGates;
+            btnHarness.IsEnabled = bCanCloseHarness || bCanOpenHarness;
+            btnFlyingCar.IsEnabled = bCanLockFlyerCar || bCanUnlockFlyerCar;
+            btnPlatform.IsEnabled = bCanRaisePlatform || bCanLowerPlatform;
+            btnDispatch.IsEnabled = bCanDispatch;
+            ckbManual.IsChecked = bManualDispatch;
+        }
+
+        private void Button_Connect_Click(object sender, RoutedEventArgs e)
+        {
+            //test for link already made
+            if (client != null)
+            {
+                lblOut.Content = "Right-click to end connection";
+                return;
+            }
+
+            try
+            {
+                //connect to server
+                client = new TcpClient(txtServer.Text, int.Parse(txtPort.Text));
+                lblOut.Content = "Connected to NL2";
+            }
+            catch
+            {
+                //display error message
+                lblOut.Content = "Could not connect to NL2";
+                client = null;
+            }
+        }
+
+        private void Link_Click(object sender, RoutedEventArgs e)
+        {
+            //test for link already made
+            if (port != null)
+            {
+                lblOut.Content = "Right-click to break link";
+                return;
+            }
+
+            try
+            {
+                //creates new port
+                port = new SerialPort(cboComPort.Text, 9600) { DtrEnable = true, RtsEnable = true };
+                port.DataReceived += port_DataReceived;
+                port.Open(); //open port
+
+                lblOut.Content = "Linked to controller";
+            }
+            catch
+            {
+                lblOut.Content = "COM port error";
+                port = null;
+            }
+        }
+
+        private void port_DataReceived(object sender, SerialDataReceivedEventArgs e)
+        {
+            //test for no bytes
+            if (port.BytesToRead < 1)
+                return;
+
+            byte[] bytes = new byte[port.BytesToRead];
+
+            //read bytes
+            port.Read(bytes, 0, bytes.Length);
+
+            //process data
+            Dispatcher.Invoke(PortDelegate, bytes);
+        }
+
+        private void Button_Click(object sender, RoutedEventArgs e)
+        {
+            //get button's numbers
+            string[] numbers = ((string)((Button)sender).Tag).Split(',');
+
+            int
+                command = int.Parse(numbers[0]), //get button's command code
+                index = int.Parse(numbers[1]); //get button's index
+
+            //test if not connected
+            if(client == null || !client.Connected)
+            {
+                //toggle pilot light
+                SetPilotLight(index, !GetPilotLight(index));
+                return;
+            }
+
+
+            try
+            {
+                //send message
+                SendPacket(new byte[]
+                {
+                    (byte)'N', //endcap
+                    0, (byte)command, //code
+                    0,0,0,0, //request ID
+                    0, 9, //length
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[3], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[2], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[1], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[0], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[3], //station ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[2], //station ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[1], //station ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[0], //station ID
+                    (byte)(!GetPilotLight(index) ? 1 : 0), //state ID
+                    (byte)'L' //endcap
+                });
+            }
+            catch
+            {
+                lblOut.Content = inputErr;
+            }
+        }
+
+        private void Button_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            //get button's numbers
+            string[] numbers = ((string)((Button)sender).Tag).Split(',');
+
+            //get button's index
+            int index = int.Parse(numbers[1]);
+
+            //create dialog
+            Patch patch = new Patch() { ButtonName = (string)((Button)sender).Content, PinNumber = pinPatch[index] };
+
+            //test if not saved
+            if (!patch.ShowDialog().Value)
+                return;
+            
+            //format text
+            pinPatch[index] = patch.PinNumber.Replace(",", "").Trim().ToUpper();
+
+            //write patch to file
+            System.IO.File.WriteAllText("Patch.p", pinPatch[0] + "," + pinPatch[1] + "," + pinPatch[2] + "," +
+                pinPatch[3] + "," + pinPatch[4] + "," + pinPatch[5]);
+        }
+
+        private void EStop_Checked(object sender, RoutedEventArgs e)
+        {
+            //test if not connected
+            if (client == null || !client.Connected)
+            {
+                //toggle pilot light
+                SetPilotLight(5, !GetPilotLight(5));
+                return;
+            }
+
+            try
+            {
+                //send message
+                SendPacket(new byte[]
+                {
+                    (byte)'N', //endcap
+                    0, 13, //code
+                    0,0,0,0, //request ID
+                    0, 5, //length
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[3], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[2], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[1], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[0], //coaster ID
+                    (byte)(!GetPilotLight(5) ? 1 : 0), //state ID
+                    (byte)'L' //endcap
+                });
+            }
+            catch
+            {
+                lblOut.Content = inputErr;
+            }
+        }
+
+        private void Dispatch_Click(object sender, RoutedEventArgs e)
+        {
+            //test if not connected
+            if (client == null || !client.Connected)
+            {
+                //toggle pilot light
+                SetPilotLight(4, !GetPilotLight(4));
+                return;
+            }
+
+            try
+            {
+                //populate packet
+                SendPacket(new byte[]
+                {
+                    (byte)'N', //endcap
+                    0, 17, //code
+                    0,0,0,0, //request ID
+                    0, 8, //length
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[3], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[2], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[1], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[0], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[3], //station ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[2], //station ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[1], //station ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[0], //station ID
+                    (byte)'L' //endcap
+                });
+            }
+            catch
+            {
+                lblOut.Content = inputErr;
+            }
+        }
+
+        private void Manual_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                //send message
+                SendPacket(new byte[]
+                {
+                    (byte)'N', //endcap
+                    0, 16, //code
+                    0,0,0,0, //request ID
+                    0, 9, //length
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[3], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[2], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[1], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtCoaster.Text))[0], //coaster ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[3], //station ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[2], //station ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[1], //station ID
+                    BitConverter.GetBytes(int.Parse(txtStation.Text))[0], //station ID
+                    (byte)(!ckbManual.IsChecked.Value ? 1 : 0), //state ID
+                    (byte)'L' //endcap
+                });
+            }
+            catch
+            {
+                lblOut.Content = "Input error";
+            }
+        }
+
+        private void Button_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            //test for client
+            if(client != null)
+            {
+                if (client.Connected) //test if connected
+                    client.Close(); //end connection
+
+                client = null;
+                lblOut.Content = "Connection to NL2 closed by user";
+
+                Button[] buttons = { btnGates, btnHarness, btnFlyingCar, btnPlatform, btnDispatch, btnEstop };
+
+                //reset buttons and lights
+                for (int n = 0; n < 6; n++)
+                {
+                    buttons[n].IsEnabled = true;
+                    SetPilotLight(n, false); //reset lights
+                }
+            }
+        }
+
+        private void Button_MouseRightButtonDown_1(object sender, MouseButtonEventArgs e)
+        {
+            //test for serial port
+            if (port != null)
+            {
+                if (port.IsOpen) //test if connected
+                    port.Close(); //end connection
+
+                port = null;
+                lblOut.Content = "Link with controller broken by user";
+            }
+        }
+    }
+}
+----
+
+= Arduino Code
+[source,c++]
+
+//controls
+#define BTN_1 2
+#define BTN_2 3
+#define BTN_3 4
+#define BTN_4 5
+#define BTN_5 6
+#define BTN_6 7
+#define SWT_1 8
+#define SWT_2 9
+#define SWT_3 10
+#define SWT_4 11
+#define KEY 13
+
+//lights
+#define G_LT A4
+#define H_LT A3
+#define F_LT A2
+#define P_LT A1
+#define D_LT A5
+#define E_LT A0
+#define POW 12
+
+int prev[14], blinkCount = 20, statesWait = 5;
+boolean toggle[20], enabled[20], key = true;
+
+void setup()
+{ 
+  //set pins 2-11 as inputs
+  for(int n = 2; n <= 11; n++)
+    pinMode((n),INPUT_PULLUP); //set input as pullup
+    
+  pinMode(KEY,INPUT_PULLUP); //key
+    
+  //set output pins
+  pinMode(A0,OUTPUT);
+  pinMode(A1,OUTPUT);
+  pinMode(A2,OUTPUT);
+  pinMode(A3,OUTPUT);
+  pinMode(A4,OUTPUT);
+  pinMode(A5,OUTPUT);
+  pinMode(POW,OUTPUT); //power light
+  
+  prev[KEY] = digitalRead(KEY); //get state
+
+  //open port
+  Serial.begin(9600);
+}
+
+void loop()
+{
+  int state;
+  
+  state = digitalRead(KEY); //get state
+  
+  //test if key has changed
+  if(prev[KEY] != state)
+    key = !key;
+  
+  prev[KEY] = state;
+
+  //process Aux buttons
+  ProcessButton(BTN_1);
+  ProcessButton(BTN_2);
+  ProcessButton(BTN_3);
+  ProcessButton(BTN_4);
+  ProcessButton(BTN_5);
+  ProcessButton(BTN_6);
+
+  //process switches
+  ProcessSwitch(SWT_1);
+  ProcessSwitch(SWT_2);
+  ProcessSwitch(SWT_3);
+  ProcessSwitch(SWT_4);
+  
+  //test if states should be read
+  if(statesWait-- <= 0)
+    GetStates(); //set lighting states
+  else
+    delay(50); //wait for a fraction of a second
+  
+  //set lighting
+  ProcessLights();
+}
+
+//get stats of lights
+void GetStates()
+{
+  statesWait = 5;
+  
+  //ask for state bytes
+  Serial.write(200);
+  
+  delay(50); //wait for response
+  
+  //check for a response
+  if(Serial.available() < 2)
+    SetLightBits(255, 255); //set all to on
+  else
+  {
+    byte bytes[2];
+    Serial.readBytes(bytes, 2); //get bytes from stream
+    SetLightBits(bytes[0], bytes[1]); //set lighting states
+  }
+}
+
+//Set lighting states
+void SetLightBits(byte toggles, byte enableds)
+{
+  toggle[G_LT] = (toggles & (1 << 0));
+  toggle[H_LT] = (toggles & (1 << 1));
+  toggle[F_LT] = (toggles & (1 << 2));
+  toggle[P_LT] = (toggles & (1 << 3));
+  toggle[D_LT] = (toggles & (1 << 4));
+  toggle[E_LT] = (toggles & (1 << 5));
+  
+  enabled[G_LT] = (enableds & (1 << 0));
+  enabled[H_LT] = (enableds & (1 << 1));
+  enabled[F_LT] = (enableds & (1 << 2));
+  enabled[P_LT] = (enableds & (1 << 3));
+}
+
+
+//press a key
+void PressKey(int keyNumber)
+{
+  Serial.write(keyNumber);
+}
+
+
+//process a button
+void ProcessButton(int btn)
+{  
+  int state = digitalRead(btn); //get input state
+
+  //test for button pressed
+  if((state != prev[btn]) && (state == LOW))
+  {
+    PressKey(btn); //send press
+  }  
+
+  prev[btn] = state;
+}
+
+//process a switch
+void ProcessSwitch(int swt)
+{  
+  int state = digitalRead(swt); //get input state
+
+  //test for button pressed
+  if((state != prev[swt]))
+  {
+    PressKey(swt); //send press
+  }  
+
+  prev[swt] = state;
+}
+
+//set lights to correct on or off
+void ProcessLights()
+{  
+  bool blinkOn = (blinkCount-- < 10);
+  blinkCount = (blinkCount <= 0) ? 20 : blinkCount; //wrap countdown
+  
+  //blink when ready
+  digitalWrite(D_LT, key && toggle[D_LT] && blinkOn); 
+  
+  //blink when on, solid when off/avalible, off when unabalible
+  digitalWrite(G_LT, key && enabled[G_LT] && (!toggle[G_LT] || blinkOn));
+  digitalWrite(H_LT, key && enabled[H_LT] && (!toggle[H_LT] || blinkOn));
+  digitalWrite(F_LT, key && enabled[F_LT] && (!toggle[F_LT] || blinkOn));
+  digitalWrite(P_LT, key && enabled[P_LT] && (!toggle[P_LT] || blinkOn));
+  
+  //blink when on, solid when off/avalible
+  digitalWrite(E_LT, (!toggle[E_LT] || blinkOn));
+  
+  //direct link
+  digitalWrite(POW, key);
+}
