@@ -1,0 +1,78 @@
+=Buttons and Controls=
+==Common Types of Controls==
+===Knob Switches===
+The most common for ride panels are 2-Position Maintained, but they can come with 3 or more positions. They can also have spring return (like a car ignition switch).
+===Lever Switches===
+They are just like knob switches, but their handles extend past the normal radius of the control.
+===Key Switches===
+Key switches work just like knob switches, but they only turn with a key inserted. Some allow the key to be removed at any position. Others only allow the key to be removed from one position.
+===Push-Pull Mushroom or E-Stop Switch===
+These switches look like buttons, but the stay pushed in. They need to be pulled out.
+===Twist-Release Mushroom or E-Stop Switch===
+These switches work like push-pull switches, but they release by twisting rather than pulling.
+===Key-Release Mushroom or E-Stop Switch===
+These switches work like twist-release, but they only twist with a key inserted.
+===Push Button===
+They turn on when pressed and off when released.
+====Flush/Guarded====
+The button head is recessed or flush with bezel to protect against unintentional presses.
+====Extended====
+The button head extends past the bezel to make them easier to see and press.
+====Mushroom====
+The head extends outside of the radius of the bezel to make them very easy to press.
+====Maintained/On-Off====
+The button stays pushed in and requires a second push to be turned off.
+===Pilot Light===
+An indicator light that is installed on a panel. They typically have a lens that colors the light. The most common colors are: Green, Red, Amber, Blue, Clear, and Frosted (White).
+===Illuminated===
+A control with an internal pilot light. Push buttons and button switches are the most common illuminated controls, but regular switches can have illumination too.
+===30mm===
+The most realistic size for panel controls.
+===22mm===
+Uncommonly used on real-life panels, but they tend to be cheaper to buy. 
+==Allen-Bradly 800T Series (30mm)==
+The most authentic controls are made by Allen-Bradly. Their 800T series are commonly used on real-life coasters and rides. They can be bought new, but they are very expensive. It’s cheaper to buy them used form eBay. Just search for “Allen Bradly” and/or “800T” combined with the type of control you are looking for. Specific model numbers are difficult to work with because they are extremely specific, so focus more on the big-picture of what the control is supposed to do rather than its part number.
+
+When it comes to illuminated 800T controls, 24V versions are easier to wire than 120V versions. The 24V controls have simple screw terminals that are connected directly to the bulb socket. 120V controls have a special power transformer that will need to removed and bypassed in order to get them to work with an Arduino board. Some soldering is usually required. 120V controls tend to be cheaper though.
+
+==Eaton Cutler-Hammer (30mm) & Generic 22mm from AutomationDirect.com==
+Automation Direct sells a line of controls that resemble the 800T series. These are a good alternative if new controls are preferred. They are much cheaper than new Allen-Bradly 800T controls. Note that the LED versions will not work with Arduino boards. It’s better to buy the version a 24V tungsten/incandescent bulb since the bulb will be replaced anyway. Also, make sure to buy the SKU that includes a contact block because they do sell just the button without any electronics.
+
+They also sell some excellent 22mm controls too. They are available in metal and plastic. I prefer the plastic ones over the metal ones.
+
+==Asian Controls from eBay or Amazon (22mm)==
+If the budget is tight, some acceptable controls can be found on eBay or Amazon. Most of them are very poor quality. Try to buy ones that resemble the metal 22mm controls from Automation Direct. Stay away from illuminated controls altogether. They rarely have ones with voltages compatible Arduino boards. Also, keep in mind that shipping from Asia is very slow. Double check the estimated delivery dates provided by eBay. Sometime the exact same product is listed with faster shipping from a different seller for about the same price.
+
+=Enclosures=
+There are several options for buying enclosures. Try looking on eBay first. Search the desired hole-size (30mm, 22mm), desired number of holes, and the word “enclosure”, and see what comes up. For example, “30mm 6 hole enclosure.”
+
+Automation Direct has a wide variety of high quality plastic and metal 22mm and 30mm enclosures. Search "WPBA" for a list of the sloped 30mm metal enclosures that are popular on my channel. WPBA8 is the 8-hole model.
+
+If drilling new holes is not a problem, Industrial eMart sells some nice blank waterproof plastic enclosures. Just navigate to Enclosures > Non-Metallic Enclosures > ABS Material. These are the white plastic boxes seen on my channel.
+
+=Lighting=
+There are multiple options available for lighting. The easiest is using 6V LEDs that run directly off Arduino power.
+
+800T and Automation Direct 30mm controls all use BA9S bulbs. 6V BA9S bulbs can be found at SuperBrightLEDs.com. Their LED bulbs are high quality and reasonably priced.
+
+Generally speaking, all LEDs are polarized. They must be wired properly to work. The BA9S LED bulbs from SuperBrightLEDs have a special internal circuit that makes them non-polarized. This can save a ton of frustration when wiring up a panel. Similar bulbs can be found on eBay as well, but they tend to be poor quality. Most of them are polarized, and they are very easy to break when installing.
+
+When picking out LEDs, try to match the LED color to the color of the control’s lens. Buying a “white” LED for a colored lens does not look good. If the lens is clear or white (frosted), try to get "warm white" LEDs. Standard “white” LEDs with that pale-lavender hue don't look right. In a pinch, warm white LEDs could work with colored lenses, but they won't have the same “pop.”
+
+The controls’ original bulbs could be used with Arduino compatible relays and an external power supply. However, this method can be dangerous, and there is little cost benefit and no functional benefits.
+
+=Arduino Boards=
+In general, Arduino Leonardo boards are the best to use. If enclosure space is an issue and soldering is not, Arduino Micro boards, not to be confused with Arduino Mini or Nano boards, are a smaller version of the Leonardo. Micro boards require their headers to be soldered on, so keep that in mind. UNOs or any other kind of broad will not work with my code.
+
+You can buy these broads in stores and online. Arduino is an open project, so anyone can manufacture their boards. The “official” boards cost more because their profits support the Arduino project. “Clone” boards are usually good quality and they are much cheaper to buy.
+
+I buy clone boards from eBay. I search “Leonardo” or “Micro” and “ATmega32U4,” filter for “Buy-It-Now” only, and sort by lowest price. If shipping time is an issue, filter for listings that ship from your country only. If buying directly from Asia, double check the estimated delivery dates provided by eBay. Sometimes the exact same product is listed with faster shipping from a different seller for about the same price.
+
+Use caution when buying Micros. I got ahold of a Micro that had strange firmware. I had to dig up a special driver for it. I honestly don't know how to tell which ones are strange or normal. Stay away from ones that are the “Arduino Blue” in color. That’s the only advice I can give on that.
+
+=Wires and Cabling=
+I use 20cm Dupont jumpers to wire controls to the Arduino board. If using a Leonardo board, make sure to get jumpers with male connectors on at least one end. If using a Micro, they should have female connectors on at least one end. The end that goes into the Arduino is the end that matters. The control end doesn't matter. Male and female Dupont connectors work fine with the controls’ screw terminals. Simply pry up the tab on the plastic Dupont shield and take it off. This creates a conductor to put in the terminal.
+
+A Micro USB cable is needed to connect the Arduino to the computer. A 3 ft. (1m) cable should be long enough. Some Arduinos come with cables, but they tend to be about 6" (15 cm) long.
+
+eBay is a good place to find wires and cabling. Search “20cm Dupont jumpers” or “Micro USB 1m,” filter for “Buy-It-Now” only, and sort by lowest price. If shipping time is an issue, filter for listings that ship from your country only. If buying directly from Asia, double check the estimated delivery dates provided by eBay. Sometimes the exact same product is listed with faster shipping from a different seller for about the same price.
