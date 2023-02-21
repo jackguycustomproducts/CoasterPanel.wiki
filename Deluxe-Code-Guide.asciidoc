@@ -1,4 +1,4 @@
-Here is are some code samples for the _Deluxe_ code:
+Here are some code samples for the _Deluxe_ code. 
 
 = Desktop Code WPF C# Code
 [source,c#]
@@ -708,3 +708,4 @@ void ProcessLights()
   //direct link
   digitalWrite(POW, key);
 }
+----
